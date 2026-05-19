@@ -5,6 +5,17 @@ import useSWR from "swr";
 interface AuthState {
   user: { username: string; role: string | null } | null;
   allowedCameras: string[];
+  /**
+   * Granular permissions resolved server-side from the user's role(s).
+   *
+   * Populated from `GET /profile`. Always an array - empty means "no
+   * permissions" (and any `useHasPermission(...)` check will return false).
+   *
+   * NOTE: When `isAuthenticated === false` (anonymous mode) the backend
+   * doesn't gate anything, so we treat the user as having every permission
+   * to keep the UI usable.
+   */
+  permissions: string[];
   isLoading: boolean;
   isAuthenticated: boolean; // true if auth is required
 }
@@ -19,6 +30,7 @@ export const AuthContext = createContext<AuthContextType>({
   auth: {
     user: null,
     allowedCameras: [],
+    permissions: [],
     isLoading: true,
     isAuthenticated: false,
   },
@@ -30,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({
     user: null,
     allowedCameras: [],
+    permissions: [],
     isLoading: true,
     isAuthenticated: false,
   });
@@ -48,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuth({
           user: null,
           allowedCameras: [],
+          permissions: [],
           isLoading: false,
           isAuthenticated: true,
         });
@@ -65,17 +79,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const allowedCameras = Array.isArray(profile.allowed_cameras)
           ? profile.allowed_cameras
           : [];
+        // Backend was extended to always send `permissions`. Fall back to []
+        // for older backends so the UI doesn't blow up mid-deploy.
+        const permissions = Array.isArray(profile.permissions)
+          ? profile.permissions
+          : [];
         setAuth({
           user: newUser,
           allowedCameras,
+          permissions,
           isLoading: false,
           isAuthenticated: true,
         });
       } else {
-        // Unauthenticated mode (anonymous)
+        // Unauthenticated mode (anonymous) - backend isn't enforcing
+        // anything, so neither should the UI.
         setAuth({
           user: null,
           allowedCameras: [],
+          permissions: [],
           isLoading: false,
           isAuthenticated: false,
         });
@@ -96,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuth({
       user: null,
       allowedCameras: [],
+      permissions: [],
       isLoading: false,
       isAuthenticated: true,
     });

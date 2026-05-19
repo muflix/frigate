@@ -108,6 +108,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { useTranslation } from "react-i18next";
 import { useDocDomain } from "@/hooks/use-doc-domain";
 import { detectCameraAudioFeatures } from "@/utils/cameraUtil";
@@ -139,6 +140,15 @@ export default function LiveCameraView({
 }: LiveCameraViewProps) {
   const { t } = useTranslation(["views/live", "components/dialog"]);
   const navigate = useNavigate();
+  // Permission gates for the live camera page:
+  // - History/Review button (`view_review`)
+  // - Audio playback toggle (`enable_audio`)
+  // - 2-way talk microphone (`enable_2way_talk`)
+  // The backend doesn't enforce audio gating because the audio track is
+  // part of the stream, so hiding the toggles is the only enforcement.
+  const canViewReview = useHasPermission("view_review");
+  const canUseAudio = useHasPermission("enable_audio");
+  const canUse2WayTalk = useHasPermission("enable_2way_talk");
   const { isPortrait } = useMobileOrientation();
   const mainRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -475,30 +485,32 @@ export default function LiveCameraView({
                   </div>
                 )}
               </Button>
-              <Button
-                className="flex items-center gap-2.5 rounded-lg"
-                aria-label={t("history.label")}
-                size="sm"
-                onClick={() => {
-                  navigate("review", {
-                    state: {
-                      severity: "alert",
-                      recording: {
-                        camera: camera.name,
-                        startTime: Date.now() / 1000 - 30,
+              {canViewReview && (
+                <Button
+                  className="flex items-center gap-2.5 rounded-lg"
+                  aria-label={t("history.label")}
+                  size="sm"
+                  onClick={() => {
+                    navigate("review", {
+                      state: {
                         severity: "alert",
-                      } as RecordingStartingPoint,
-                    },
-                  });
-                }}
-              >
-                <LuHistory className="size-5 text-secondary-foreground" />
-                {isDesktop && (
-                  <div className="text-primary">
-                    {t("button.history", { ns: "common" })}
-                  </div>
-                )}
-              </Button>
+                        recording: {
+                          camera: camera.name,
+                          startTime: Date.now() / 1000 - 30,
+                          severity: "alert",
+                        } as RecordingStartingPoint,
+                      },
+                    });
+                  }}
+                >
+                  <LuHistory className="size-5 text-secondary-foreground" />
+                  {isDesktop && (
+                    <div className="text-primary">
+                      {t("button.history", { ns: "common" })}
+                    </div>
+                  )}
+                </Button>
+              )}
             </div>
           ) : (
             <div />
@@ -558,7 +570,7 @@ export default function LiveCameraView({
                 disabled={!cameraEnabled || debug}
               />
             )}
-            {supports2WayTalk && (
+            {supports2WayTalk && canUse2WayTalk && (
               <CameraFeatureToggle
                 className="p-2 md:p-0"
                 variant={fullscreen ? "overlay" : "primary"}
@@ -578,21 +590,23 @@ export default function LiveCameraView({
                 disabled={!cameraEnabled || debug}
               />
             )}
-            {supportsAudioOutput && preferredLiveMode != "jsmpeg" && (
-              <CameraFeatureToggle
-                className="p-2 md:p-0"
-                variant={fullscreen ? "overlay" : "primary"}
-                Icon={audio ? GiSpeaker : GiSpeakerOff}
-                isActive={audio ?? false}
-                title={
-                  audio
-                    ? t("cameraAudio.disable", { ns: "views/live" })
-                    : t("cameraAudio.enable", { ns: "views/live" })
-                }
-                onClick={() => setAudio(!audio)}
-                disabled={!cameraEnabled || debug}
-              />
-            )}
+            {supportsAudioOutput &&
+              canUseAudio &&
+              preferredLiveMode != "jsmpeg" && (
+                <CameraFeatureToggle
+                  className="p-2 md:p-0"
+                  variant={fullscreen ? "overlay" : "primary"}
+                  Icon={audio ? GiSpeaker : GiSpeakerOff}
+                  isActive={audio ?? false}
+                  title={
+                    audio
+                      ? t("cameraAudio.disable", { ns: "views/live" })
+                      : t("cameraAudio.enable", { ns: "views/live" })
+                  }
+                  onClick={() => setAudio(!audio)}
+                  disabled={!cameraEnabled || debug}
+                />
+              )}
             <FrigateCameraFeatures
               camera={camera}
               recordingEnabled={camera.record.enabled_in_config}

@@ -24,11 +24,19 @@ from frigate.api.defs.request.app_body import (
     AppPostUsersBody,
     AppPutPasswordBody,
     AppPutRoleBody,
+    AppPutRolePermissionsBody,
 )
 from frigate.api.defs.tags import Tags
+from frigate.api.permissions import (
+    ALL_PERMISSIONS,
+    Permission,
+    normalize_permissions,
+)
 from frigate.config import AuthConfig, ProxyConfig
 from frigate.const import CONFIG_DIR, JWT_SECRET_ENV_VAR, PASSWORD_HASH_ALGORITHM
 from frigate.models import User
+from frigate.util.builtin import update_yaml_file_bulk
+from frigate.util.config import find_config_file
 
 logger = logging.getLogger(__name__)
 
@@ -431,6 +439,93 @@ def require_role(required_roles: List[str]):
     return role_checker
 
 
+def require_permission(*required_permissions: str):
+    """FastAPI dependency that requires the caller to have AT LEAST ONE of
+    the given permissions.
+
+    This is the granular counterpart to :func:`require_role`. Endpoints
+    should prefer this over hard-coding ``require_role(["admin"])`` so
+    that custom roles can be granted access to specific actions via the
+    auth config.
+
+    The admin role always passes - it implicitly has every permission.
+    Internal port-5000 requests (remote-role == "admin") also bypass the
+    check, matching the behaviour of :func:`require_role`.
+
+    Args:
+        *required_permissions: One or more permission strings from
+            :class:`frigate.api.permissions.Permission`. The caller must
+            have **at least one** of them. Use multiple calls if you need
+            "all of".
+
+    Example::
+
+        @router.post(
+            "/exports",
+            dependencies=[Depends(require_permission(Permission.EXPORT_RECORDINGS))],
+        )
+    """
+    # Cast Permission enum members to their string values so callers can
+    # pass either form.
+    perms_required = {
+        p.value if hasattr(p, "value") else str(p) for p in required_permissions
+    }
+
+    async def permission_checker(request: Request):
+        proxy_config: ProxyConfig = request.app.frigate_config.proxy
+        auth_config = request.app.frigate_config.auth
+        config_roles = list(auth_config.roles.keys())
+
+        # Extract the role header(s); same parsing rules as require_role
+        role_header = request.headers.get("remote-role")
+        roles = (
+            [r.strip() for r in role_header.split(proxy_config.separator)]
+            if role_header
+            else []
+        )
+
+        if not roles:
+            raise HTTPException(status_code=403, detail="Role not provided")
+
+        # admin (built-in or internal) always wins
+        if "admin" in roles:
+            return "admin"
+
+        # Collect the union of permissions across all roles the user holds.
+        # Multi-role headers are uncommon but supported by require_role,
+        # so mirror that behaviour here.
+        granted: set = set()
+        valid_roles = [r for r in roles if r in config_roles]
+        for r in valid_roles:
+            granted.update(auth_config.permissions_for_role(r))
+
+        if not valid_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"No valid roles found in {roles}. "
+                    f"Available: {', '.join(config_roles)}"
+                ),
+            )
+
+        if not (granted & perms_required):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"Permission denied for role(s) {', '.join(valid_roles)}. "
+                    f"Required one of: {', '.join(sorted(perms_required))}."
+                ),
+            )
+
+        # Return the first satisfying role so it can be chained if needed
+        for r in valid_roles:
+            if set(auth_config.permissions_for_role(r)) & perms_required:
+                return r
+        return valid_roles[0]
+
+    return permission_checker
+
+
 def resolve_role(
     headers: dict, proxy_config: ProxyConfig, config_roles: set[str]
 ) -> str:
@@ -709,18 +804,30 @@ def auth(request: Request):
     "/profile",
     dependencies=[Depends(allow_any_authenticated())],
     summary="Get user profile",
-    description="Returns the current authenticated user's profile including username, role, and allowed cameras. This endpoint requires authentication and returns information about the user's permissions.",
+    description="Returns the current authenticated user's profile including username, role, allowed cameras, and the resolved permission set.",
 )
 def profile(request: Request):
     username = request.headers.get("remote-user", "viewer")
     role = request.headers.get("remote-role", "viewer")
 
+    auth_config = request.app.frigate_config.auth
     all_camera_names = set(request.app.frigate_config.cameras.keys())
-    roles_dict = request.app.frigate_config.auth.roles
+    roles_dict = auth_config.roles
     allowed_cameras = User.get_allowed_cameras(role, roles_dict, all_camera_names)
+    # Resolve permissions for the role. Frontend uses this to gate UI.
+    # Internal admin role (role header set by /auth for port 5000 internal
+    # requests) needs the full set even if it isn't in the user config.
+    permissions = auth_config.permissions_for_role(role)
+    if not permissions and role == "admin":
+        permissions = list(ALL_PERMISSIONS)
 
     return JSONResponse(
-        content={"username": username, "role": role, "allowed_cameras": allowed_cameras}
+        content={
+            "username": username,
+            "role": role,
+            "allowed_cameras": allowed_cameras,
+            "permissions": permissions,
+        }
     )
 
 
@@ -785,9 +892,9 @@ def login(request: Request, body: AppPostLoginBody):
 
 @router.get(
     "/users",
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_USERS))],
     summary="Get all users",
-    description="Returns a list of all users with their usernames and roles. Requires admin role. Each user object contains the username and assigned role.",
+    description="Returns a list of all users with their usernames and roles. Requires the `manage_users` permission.",
 )
 def get_users():
     exports = (
@@ -798,9 +905,9 @@ def get_users():
 
 @router.post(
     "/users",
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_USERS))],
     summary="Create new user",
-    description="Creates a new user with the specified username, password, and role. Requires admin role. Password must be at least 12 characters long.",
+    description="Creates a new user with the specified username, password, and role. Requires the `manage_users` permission. Password must be at least 12 characters long.",
 )
 def create_user(
     request: Request,
@@ -842,9 +949,9 @@ def create_user(
 
 @router.delete(
     "/users/{username}",
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_USERS))],
     summary="Delete user",
-    description="Deletes a user by username. The built-in admin user cannot be deleted. Requires admin role. Returns success message or error if user not found.",
+    description="Deletes a user by username. The built-in admin user cannot be deleted. Requires the `manage_users` permission.",
 )
 def delete_user(request: Request, username: str):
     # Prevent deletion of the built-in admin user
@@ -942,9 +1049,9 @@ async def update_password(
 
 @router.put(
     "/users/{username}/role",
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_USERS))],
     summary="Update user role",
-    description="Updates a user's role. The built-in admin user's role cannot be modified. Requires admin role. Valid roles are defined in the configuration.",
+    description="Updates a user's role. The built-in admin user's role cannot be modified. Requires the `manage_users` permission.",
 )
 async def update_role(
     request: Request,
@@ -956,11 +1063,12 @@ async def update_role(
         # auth failed
         return current_user
 
+    # NOTE: kept for safety - the require_permission dependency above already
+    # blocks anyone without manage_users.
     current_role = current_user.get("role")
-    # viewers can't change anyone's role
     if current_role == "viewer":
         raise HTTPException(
-            status_code=403, detail="Admin role is required to change user roles"
+            status_code=403, detail="The viewer role cannot change user roles"
         )
     if username == "admin":
         return JSONResponse(
@@ -976,6 +1084,104 @@ async def update_role(
     User.set_by_id(username, {User.role: body.role})
     request.app.config_publisher.publisher.publish("config/auth", None)
     return JSONResponse(content={"success": True})
+
+
+# ----------------------------------------------------------------------
+# Permission management
+# ----------------------------------------------------------------------
+
+
+@router.get(
+    "/auth/permissions",
+    dependencies=[Depends(allow_any_authenticated())],
+    summary="List all known permissions",
+    description=(
+        "Returns the full catalog of permission strings recognized by this "
+        "Frigate build. Frontend uses this list to render the permission "
+        "checkboxes when editing a role."
+    ),
+)
+def list_permissions():
+    return JSONResponse(content={"permissions": list(ALL_PERMISSIONS)})
+
+
+@router.get(
+    "/auth/roles/{role}/permissions",
+    dependencies=[Depends(require_permission(Permission.MANAGE_ROLES))],
+    summary="Get permissions for a role",
+)
+def get_role_permissions(request: Request, role: str):
+    auth_config = request.app.frigate_config.auth
+    if role not in auth_config.roles:
+        return JSONResponse(
+            content={"message": f"Role '{role}' does not exist"}, status_code=404
+        )
+    return JSONResponse(
+        content={"role": role, "permissions": auth_config.permissions_for_role(role)}
+    )
+
+
+@router.put(
+    "/auth/roles/{role}/permissions",
+    dependencies=[Depends(require_permission(Permission.MANAGE_ROLES))],
+    summary="Replace permissions for a role",
+    description=(
+        "Replaces the permission set for a role. Sending an empty array "
+        "clears all permissions. The built-in 'admin' role cannot be "
+        "modified - it implicitly has every permission. The 'viewer' role "
+        "can be customized."
+    ),
+)
+async def update_role_permissions(
+    request: Request,
+    role: str,
+    body: AppPutRolePermissionsBody,
+):
+    auth_config = request.app.frigate_config.auth
+
+    if role == "admin":
+        return JSONResponse(
+            content={"message": "Cannot modify the admin role's permissions"},
+            status_code=403,
+        )
+
+    if role not in auth_config.roles:
+        return JSONResponse(
+            content={"message": f"Role '{role}' does not exist"}, status_code=404
+        )
+
+    # Drop unknowns silently so a stale frontend doesn't 400 on every save.
+    sanitized = normalize_permissions(body.permissions)
+
+    # Persist to disk. We use update_yaml_file_bulk because the existing
+    # /config/save path validates the *entire* YAML (slow + brittle) and we
+    # only want to touch this one key. The in-memory config is reloaded by
+    # the config watcher after the file changes.
+    config_file = find_config_file()
+    try:
+        update_yaml_file_bulk(
+            config_file,
+            {f"auth.roles.{role}.permissions": sanitized},
+        )
+    except Exception as e:
+        logger.error(f"Failed to persist role permissions for '{role}': {e}")
+        return JSONResponse(
+            content={
+                "success": False,
+                "message": "Failed to write configuration file",
+            },
+            status_code=500,
+        )
+
+    # Update the in-memory config so the change is effective immediately,
+    # without waiting for the watcher to reload. The next config reload
+    # will re-validate the YAML.
+    auth_config.roles[role].permissions = sanitized
+    request.app.config_publisher.publisher.publish("config/auth", None)
+
+    return JSONResponse(
+        content={"success": True, "role": role, "permissions": sanitized}
+    )
 
 
 async def require_camera_access(
@@ -1004,8 +1210,13 @@ async def require_camera_access(
     roles_dict = request.app.frigate_config.auth.roles
     allowed_cameras = User.get_allowed_cameras(role, roles_dict, all_camera_names)
 
-    # Admin or full access bypasses
-    if role == "admin" or not roles_dict.get(role):
+    # Admin or full-access role (empty cameras list) bypasses.
+    # NOTE: roles_dict now stores RoleConfig objects which are always
+    # truthy - so we have to look at .cameras explicitly. Legacy list
+    # form is also supported via getattr fallback.
+    role_cfg = roles_dict.get(role)
+    role_cameras = getattr(role_cfg, "cameras", role_cfg) if role_cfg else None
+    if role == "admin" or not role_cameras:
         return
 
     if camera_name not in allowed_cameras:
@@ -1055,8 +1266,10 @@ async def require_go2rtc_stream_access(
     roles_dict = request.app.frigate_config.auth.roles
     allowed_cameras = User.get_allowed_cameras(role, roles_dict, all_camera_names)
 
-    # Admin or full access bypasses
-    if role == "admin" or not roles_dict.get(role):
+    # Admin or full access (empty cameras list) bypasses
+    role_cfg = roles_dict.get(role)
+    role_cameras = getattr(role_cfg, "cameras", role_cfg) if role_cfg else None
+    if role == "admin" or not role_cameras:
         return
 
     owner_cameras = _get_stream_owner_cameras(request, stream_name)

@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { getTranslatedLabel } from "@/utils/i18n";
 import { formatList } from "@/utils/stringUtil";
+import { useHasPermission } from "@/hooks/use-has-permission";
 
 type AnimatedEventCardProps = {
   event: ReviewSegment;
@@ -35,6 +36,10 @@ export function AnimatedEventCard({
   const { t } = useTranslation(["views/events"]);
   const { data: config } = useSWR<FrigateConfig>("config");
   const apiHost = useApiHost();
+  // The preview card on the dashboard navigates to /review when clicked.
+  // For users without `view_review` permission we keep the visual card
+  // but disable the navigation so it's not a dead link.
+  const canViewReview = useHasPermission("view_review");
 
   const currentHour = useMemo(() => isCurrentHour(event.start_time), [event]);
 
@@ -167,15 +172,19 @@ export function AnimatedEventCard({
           </Tooltip>
           {previews != undefined && alertVideosLoaded && (
             <div
-              className="size-full cursor-pointer"
-              onClick={onOpenReview}
-              onAuxClick={(e) => {
-                if (e.button === 1) {
-                  window
-                    .open(`${baseUrl}review?id=${event.id}`, "_blank")
-                    ?.focus();
-                }
-              }}
+              className={cn("size-full", canViewReview && "cursor-pointer")}
+              onClick={canViewReview ? onOpenReview : undefined}
+              onAuxClick={
+                canViewReview
+                  ? (e) => {
+                      if (e.button === 1) {
+                        window
+                          .open(`${baseUrl}review?id=${event.id}`, "_blank")
+                          ?.focus();
+                      }
+                    }
+                  : undefined
+              }
             >
               {!alertVideos ? (
                 <img

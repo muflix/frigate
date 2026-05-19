@@ -17,8 +17,10 @@ from frigate.api.auth import (
     allow_any_authenticated,
     get_allowed_cameras_for_filter,
     require_camera_access,
+    require_permission,
     require_role,
 )
+from frigate.api.permissions import Permission
 from frigate.api.defs.request.export_recordings_body import ExportRecordingsBody
 from frigate.api.defs.request.export_rename_body import ExportRenameBody
 from frigate.api.defs.response.export_response import (
@@ -178,7 +180,7 @@ def export_recording(
 @router.patch(
     "/export/{event_id}/rename",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.EXPORT_RECORDINGS))],
     summary="Rename export",
     description="""Renames an export.
     NOTE: This changes the friendly name of the export, not the filename.
@@ -215,7 +217,7 @@ async def export_rename(event_id: str, body: ExportRenameBody, request: Request)
 @router.delete(
     "/export/{event_id}",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.EXPORT_RECORDINGS))],
     summary="Delete export",
 )
 async def export_delete(event_id: str, request: Request):

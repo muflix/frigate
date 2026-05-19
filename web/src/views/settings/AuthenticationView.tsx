@@ -14,7 +14,7 @@ import DeleteUserDialog from "@/components/overlay/DeleteUserDialog";
 import { HiTrash } from "react-icons/hi";
 import { FaUserEdit } from "react-icons/fa";
 
-import { LuPencil, LuPlus, LuShield, LuUserCog } from "react-icons/lu";
+import { LuKey, LuPencil, LuPlus, LuShield, LuUserCog } from "react-icons/lu";
 import {
   Table,
   TableBody,
@@ -33,6 +33,7 @@ import {
 import RoleChangeDialog from "@/components/overlay/RoleChangeDialog";
 import CreateRoleDialog from "@/components/overlay/CreateRoleDialog";
 import EditRoleCamerasDialog from "@/components/overlay/EditRoleCamerasDialog";
+import RolePermissionsDialog from "@/components/overlay/RolePermissionsDialog";
 import { useTranslation } from "react-i18next";
 import DeleteRoleDialog from "@/components/overlay/DeleteRoleDialog";
 import { Separator } from "@/components/ui/separator";
@@ -57,6 +58,10 @@ export default function AuthenticationView({
   const [showCreateRole, setShowCreateRole] = useState(false);
   const [showEditRole, setShowEditRole] = useState(false);
   const [showDeleteRole, setShowDeleteRole] = useState(false);
+  const [showRolePermissions, setShowRolePermissions] = useState(false);
+  const [selectedRoleForPermissions, setSelectedRoleForPermissions] = useState<
+    string | null
+  >(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isPasswordLoading, setIsPasswordLoading] = useState(false);
 
@@ -385,10 +390,23 @@ export default function AuthenticationView({
   const roles = config?.auth?.roles
     ? Object.entries(config.auth.roles)
         .filter(([name]) => name !== "admin")
-        .map(([name, data]) => ({
-          name,
-          cameras: Array.isArray(data) ? data : [],
-        }))
+        .map(([name, data]) => {
+          // Backend can return either the legacy list-of-cameras form or
+          // the new {cameras, permissions} object. Normalise here so the
+          // rest of the component doesn't have to care.
+          if (Array.isArray(data)) {
+            return { name, cameras: data, permissions: [] as string[] };
+          }
+          const obj = (data ?? {}) as {
+            cameras?: string[];
+            permissions?: string[];
+          };
+          return {
+            name,
+            cameras: Array.isArray(obj.cameras) ? obj.cameras : [],
+            permissions: Array.isArray(obj.permissions) ? obj.permissions : [],
+          };
+        })
     : [];
 
   const availableRoles = useMemo(() => {
@@ -708,7 +726,53 @@ export default function AuthenticationView({
                                       <p>{t("roles.table.editCameras")}</p>
                                     </TooltipContent>
                                   </Tooltip>
+                                </>
+                              )}
 
+                            {/* Permissions button is available for viewer
+                                and any custom role, but not admin (admin
+                                always has every permission). */}
+                            {roleData.name !== "admin" && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 px-2"
+                                    onClick={() => {
+                                      setSelectedRoleForPermissions(
+                                        roleData.name,
+                                      );
+                                      setShowRolePermissions(true);
+                                    }}
+                                    aria-label={t(
+                                      "roles.table.editPermissions",
+                                      {
+                                        defaultValue: "Edit permissions",
+                                      },
+                                    )}
+                                  >
+                                    <LuKey className="size-3.5" />
+                                    <span className="ml-1.5 hidden sm:inline-block">
+                                      {t("roles.table.editPermissions", {
+                                        defaultValue: "Permissions",
+                                      })}
+                                    </span>
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>
+                                    {t("roles.table.editPermissions", {
+                                      defaultValue: "Edit permissions",
+                                    })}
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+
+                            {roleData.name !== "admin" &&
+                              roleData.name !== "viewer" && (
+                                <>
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <Button
@@ -783,6 +847,19 @@ export default function AuthenticationView({
               // Error handling is already done in onDeleteRole
             }
           }
+        }}
+      />
+      <RolePermissionsDialog
+        show={showRolePermissions}
+        role={selectedRoleForPermissions}
+        onClose={() => {
+          setShowRolePermissions(false);
+          setSelectedRoleForPermissions(null);
+        }}
+        onSaved={() => {
+          // Re-pull config so the in-memory copy stays in sync. The
+          // backend wrote to YAML and updated its own state already.
+          updateConfig();
         }}
       />
     </>

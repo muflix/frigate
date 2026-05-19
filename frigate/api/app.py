@@ -27,11 +27,13 @@ from frigate.api.auth import (
     allow_any_authenticated,
     allow_public,
     get_allowed_cameras_for_filter,
+    require_permission,
     require_role,
 )
 from frigate.api.defs.query.app_query_parameters import AppTimelineHourlyQueryParameters
 from frigate.api.defs.request.app_body import AppConfigSetBody
 from frigate.api.defs.tags import Tags
+from frigate.api.permissions import Permission
 from frigate.config import FrigateConfig
 from frigate.config.camera.updater import (
     CameraConfigUpdateEnum,
@@ -188,7 +190,10 @@ def config(request: Request):
     return JSONResponse(content=config)
 
 
-@router.get("/config/raw_paths", dependencies=[Depends(require_role(["admin"]))])
+@router.get(
+    "/config/raw_paths",
+    dependencies=[Depends(require_permission(Permission.EDIT_CONFIG))],
+)
 def config_raw_paths(request: Request):
     """Admin-only endpoint that returns camera paths and go2rtc streams without credential masking."""
     config_obj: FrigateConfig = request.app.frigate_config
@@ -218,7 +223,10 @@ def config_raw_paths(request: Request):
     return JSONResponse(content=raw_paths)
 
 
-@router.get("/config/raw", dependencies=[Depends(require_role(["admin"]))])
+@router.get(
+    "/config/raw",
+    dependencies=[Depends(require_permission(Permission.EDIT_CONFIG))],
+)
 def config_raw():
     config_file = find_config_file()
 
@@ -237,7 +245,10 @@ def config_raw():
         )
 
 
-@router.post("/config/save", dependencies=[Depends(require_role(["admin"]))])
+@router.post(
+    "/config/save",
+    dependencies=[Depends(require_permission(Permission.EDIT_CONFIG))],
+)
 def config_save(save_option: str, body: Any = Body(media_type="text/plain")):
     new_config = body.decode()
     if not new_config:
@@ -362,7 +373,10 @@ def config_save(save_option: str, body: Any = Body(media_type="text/plain")):
         )
 
 
-@router.put("/config/set", dependencies=[Depends(require_role(["admin"]))])
+@router.put(
+    "/config/set",
+    dependencies=[Depends(require_permission(Permission.EDIT_CONFIG))],
+)
 def config_set(request: Request, body: AppConfigSetBody):
     config_file = find_config_file()
 

@@ -802,12 +802,14 @@
       "actions": "Actions",
       "noRoles": "No custom roles found.",
       "editCameras": "Edit Cameras",
+      "editPermissions": "Permissions",
       "deleteRole": "Delete Role"
     },
     "toast": {
       "success": {
         "createRole": "Role {{role}} created successfully",
         "updateCameras": "Cameras updated for role {{role}}",
+        "updatePermissions": "Permissions updated for role {{role}}",
         "deleteRole": "Role {{role}} deleted successfully",
         "userRolesUpdated_one": "{{count}} user assigned to this role has been updated to 'viewer', which has access to all cameras.",
         "userRolesUpdated_other": "{{count}} users assigned to this role have been updated to 'viewer', which has access to all cameras."
@@ -815,8 +817,91 @@
       "error": {
         "createRoleFailed": "Failed to create role: {{errorMessage}}",
         "updateCamerasFailed": "Failed to update cameras: {{errorMessage}}",
+        "updatePermissionsFailed": "Failed to update permissions: {{errorMessage}}",
         "deleteRoleFailed": "Failed to delete role: {{errorMessage}}",
         "userUpdateFailed": "Failed to update user roles: {{errorMessage}}"
+      }
+    },
+    "permissionsDialog": {
+      "title": "Edit permissions for \"{{role}}\"",
+      "description": "Select which actions this role is allowed to perform. The admin role always has every permission and cannot be modified here."
+    },
+    "permissions": {
+      "groups": {
+        "review": "Review & Events",
+        "live": "Live Viewing",
+        "cameras": "Camera Control",
+        "ai": "AI Features",
+        "system": "System",
+        "admin": "User & Role Management"
+      },
+      "view_review": {
+        "title": "View review history",
+        "desc": "Open the Review/History page and see alert/detection clips."
+      },
+      "manage_review": {
+        "title": "Manage review items",
+        "desc": "Mark items as reviewed/unreviewed and delete review segments and recordings."
+      },
+      "view_explore": {
+        "title": "View Explore",
+        "desc": "Open the Explore page to search tracked objects."
+      },
+      "export_recordings": {
+        "title": "Export recordings",
+        "desc": "Create, rename and delete recording exports."
+      },
+      "enable_audio": {
+        "title": "Enable audio playback",
+        "desc": "Turn on outbound audio for live camera streams."
+      },
+      "enable_2way_talk": {
+        "title": "Use 2-way talk",
+        "desc": "Use the microphone to talk through cameras that support it."
+      },
+      "manage_ptz": {
+        "title": "Control PTZ",
+        "desc": "Send PTZ commands, edit presets and toggle autotracking."
+      },
+      "manage_cameras": {
+        "title": "Toggle camera features",
+        "desc": "Enable or disable detect / record / snapshot / audio detect per camera."
+      },
+      "manage_faces": {
+        "title": "Manage face recognition",
+        "desc": "Add, train and delete faces in the face library."
+      },
+      "manage_classification": {
+        "title": "Manage classification models",
+        "desc": "Create and edit custom classification models and datasets."
+      },
+      "manage_triggers": {
+        "title": "Manage triggers",
+        "desc": "Create, edit and delete trigger automations."
+      },
+      "use_chat": {
+        "title": "Use chat assistant",
+        "desc": "Use the GenAI chat assistant feature."
+      },
+      "view_logs": {
+        "title": "View logs",
+        "desc": "Read Frigate, nginx and go2rtc service logs."
+      },
+      "view_system": {
+        "title": "View system metrics",
+        "desc": "See the System page (CPU, GPU and storage stats)."
+      },
+      "edit_config": {
+        "title": "Edit configuration",
+        "desc": "Edit and save the Frigate YAML configuration."
+      },
+      "manage_users": {
+        "title": "Manage users",
+        "desc": "Create, delete users, reset passwords and change roles."
+      },
+      "manage_roles": {
+        "title": "Manage roles",
+        "desc": "Create, delete and edit custom roles and their permissions."
       }
     },
     "dialog": {

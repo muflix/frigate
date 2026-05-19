@@ -720,9 +720,9 @@ class FrigateConfig(FrigateBaseModel):
         # Validate auth roles against cameras
         camera_names = set(self.cameras.keys())
 
-        for role, allowed_cameras in self.auth.roles.items():
+        for role, role_cfg in self.auth.roles.items():
             invalid_cameras = [
-                cam for cam in allowed_cameras if cam not in camera_names
+                cam for cam in role_cfg.cameras if cam not in camera_names
             ]
             if invalid_cameras:
                 logger.warning(

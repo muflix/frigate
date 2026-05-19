@@ -1,6 +1,6 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AppConfigSetBody(BaseModel):
@@ -27,3 +27,17 @@ class AppPostLoginBody(BaseModel):
 
 class AppPutRoleBody(BaseModel):
     role: str
+
+
+class AppPutRolePermissionsBody(BaseModel):
+    """Body for `PUT /auth/roles/{role}/permissions`.
+
+    Unknown permission strings are silently dropped server-side by the
+    RoleConfig validator, so the client can safely send the union of every
+    checkbox without filtering.
+    """
+
+    permissions: List[str] = Field(
+        default_factory=list,
+        description="Replacement set of permissions for the role.",
+    )

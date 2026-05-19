@@ -25,8 +25,10 @@ from frigate.api.auth import (
     allow_any_authenticated,
     get_allowed_cameras_for_filter,
     require_camera_access,
+    require_permission,
     require_role,
 )
+from frigate.api.permissions import Permission
 from frigate.api.defs.query.events_query_parameters import (
     DEFAULT_TIME_RANGE,
     EventsQueryParams,
@@ -998,7 +1000,7 @@ async def event(event_id: str, request: Request):
 @router.post(
     "/events/{event_id}/retain",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Set event retain indefinitely.",
     description="""Sets an event to retain indefinitely.
     Returns a success message or an error if the event is not found.
@@ -1026,7 +1028,7 @@ def set_retain(event_id: str):
 @router.post(
     "/events/{event_id}/plus",
     response_model=EventUploadPlusResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Send event to Frigate+",
     description="""Sends an event to Frigate+.
     Returns a success message or an error if the event is not found.
@@ -1167,7 +1169,7 @@ async def send_to_plus(request: Request, event_id: str, body: SubmitPlusBody = N
 @router.put(
     "/events/{event_id}/false_positive",
     response_model=EventUploadPlusResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Submit false positive to Frigate+",
     description="""Submit an event as a false positive to Frigate+.
     This endpoint is the same as the standard Frigate+ submission endpoint,
@@ -1265,7 +1267,7 @@ async def false_positive(request: Request, event_id: str):
 @router.delete(
     "/events/{event_id}/retain",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Stop event from being retained indefinitely",
     description="""Stops an event from being retained indefinitely.
     Returns a success message or an error if the event is not found.
@@ -1294,7 +1296,7 @@ async def delete_retain(event_id: str, request: Request):
 @router.post(
     "/events/{event_id}/sub_label",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Set event sub label",
     description="""Sets an event's sub label.
     Returns a success message or an error if the event is not found.
@@ -1353,7 +1355,7 @@ async def set_sub_label(
 @router.post(
     "/events/{event_id}/recognized_license_plate",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Set event license plate",
     description="""Sets an event's license plate.
     Returns a success message or an error if the event is not found.
@@ -1413,7 +1415,7 @@ async def set_plate(
 @router.post(
     "/events/{event_id}/attributes",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Set custom classification attributes",
     description=(
         "Sets an event's custom classification attributes for all attribute-type "
@@ -1514,7 +1516,7 @@ async def set_attributes(
 @router.post(
     "/events/{event_id}/description",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Set event description",
     description="""Sets an event's description.
     Returns a success message or an error if the event is not found.
@@ -1570,7 +1572,7 @@ async def set_description(
 @router.put(
     "/events/{event_id}/description/regenerate",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Regenerate event description",
     description="""Regenerates an event's description.
     Returns a success message or an error if the event is not found.
@@ -1623,7 +1625,7 @@ async def regenerate_description(
 @router.post(
     "/description/generate",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Generate description embedding",
     description="""Generates an embedding for an event's description.
     Returns a success message or an error if the event is not found.
@@ -1688,7 +1690,7 @@ async def delete_single_event(event_id: str, request: Request) -> dict:
 @router.delete(
     "/events/{event_id}",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Delete event",
     description="""Deletes an event from the database.
     Returns a success message or an error if the event is not found.
@@ -1703,7 +1705,7 @@ async def delete_event(request: Request, event_id: str):
 @router.delete(
     "/events/",
     response_model=EventMultiDeleteResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Delete events",
     description="""Deletes a list of events from the database.
     Returns a success message or an error if the events are not found.
@@ -1737,7 +1739,7 @@ async def delete_events(request: Request, body: EventsDeleteBody):
 @router.post(
     "/events/{camera_name}/{label}/create",
     response_model=EventCreateResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="Create manual event",
     description="""Creates a manual event in the database.
     Returns a success message or an error if the event is not found.
@@ -1801,7 +1803,7 @@ def create_event(
 @router.put(
     "/events/{event_id}/end",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
     summary="End manual event",
     description="""Ends a manual event.
     Returns a success message or an error if the event is not found.
@@ -1850,7 +1852,7 @@ async def end_event(request: Request, event_id: str, body: EventsEndBody):
 @router.post(
     "/trigger/embedding",
     response_model=dict,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_TRIGGERS))],
     summary="Create trigger embedding",
     description="""Creates a trigger embedding for a specific trigger.
     Returns a success message or an error if the trigger is not found.
@@ -2008,7 +2010,7 @@ def create_trigger_embedding(
 @router.put(
     "/trigger/embedding/{camera_name}/{name}",
     response_model=dict,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_TRIGGERS))],
     summary="Update trigger embedding",
     description="""Updates a trigger embedding for a specific trigger.
     Returns a success message or an error if the trigger is not found.
@@ -2173,7 +2175,7 @@ def update_trigger_embedding(
 @router.delete(
     "/trigger/embedding/{camera_name}/{name}",
     response_model=dict,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_TRIGGERS))],
     summary="Delete trigger embedding",
     description="""Deletes a trigger embedding for a specific trigger.
     Returns a success message or an error if the trigger is not found.
@@ -2247,7 +2249,7 @@ def delete_trigger_embedding(
 @router.get(
     "/triggers/status/{camera_name}",
     response_model=dict,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_TRIGGERS))],
     summary="Get triggers status",
     description="""Gets the status of all triggers for a specific camera.
     Returns a success message or an error if the camera is not found.

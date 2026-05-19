@@ -138,15 +138,28 @@ class User(Model):
 
     @classmethod
     def get_allowed_cameras(
-        cls, role: str, roles_dict: dict[str, list[str]], all_camera_names: set[str]
+        cls, role: str, roles_dict: dict, all_camera_names: set[str]
     ) -> list[str]:
+        """Resolve the camera list a role is permitted to access.
+
+        ``roles_dict`` accepts either:
+          - the new dict form ``{role: RoleConfig(cameras=[...], ...)}``,
+          - the legacy form ``{role: [camera_name, ...]}``.
+
+        An empty camera list - or an unknown role that *does* exist in the
+        dict with no cameras - means "all cameras". An entirely unknown
+        role returns no access.
+        """
         if role not in roles_dict:
             return []  # Invalid role grants no access
-        allowed = roles_dict[role]
-        if not allowed:  # Empty list means all cameras
+
+        entry = roles_dict[role]
+        # New RoleConfig (pydantic model) exposes .cameras
+        cameras = getattr(entry, "cameras", entry)
+        if not cameras:  # Empty list means all cameras
             return list(all_camera_names)
 
-        return [cam for cam in allowed if cam in all_camera_names]
+        return [cam for cam in cameras if cam in all_camera_names]
 
 
 class Trigger(Model):

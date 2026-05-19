@@ -15,7 +15,8 @@ from pathvalidate import sanitize_filename
 from peewee import DoesNotExist
 from playhouse.shortcuts import model_to_dict
 
-from frigate.api.auth import require_role
+from frigate.api.auth import require_permission, require_role
+from frigate.api.permissions import Permission
 from frigate.api.defs.request.classification_body import (
     AudioTranscriptionBody,
     DeleteFaceImagesBody,
@@ -83,7 +84,7 @@ def get_faces():
 
 @router.post(
     "/faces/reprocess",
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_FACES))],
     summary="Reprocess a face training image",
     description="""Reprocesses a face training image to update the prediction.
     Requires face recognition to be enabled in the configuration. The training file
@@ -247,7 +248,7 @@ def train_face(request: Request, name: str, body: dict = None):
 @router.post(
     "/faces/{name}/create",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_FACES))],
     summary="Create a new face name",
     description="""Creates a new folder for a face name in the faces directory.
     This is used to organize face training images. The face name is sanitized and
@@ -273,7 +274,7 @@ async def create_face(request: Request, name: str):
 @router.post(
     "/faces/{name}/register",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_FACES))],
     summary="Register a face image",
     description="""Registers a face image for a specific face name by uploading an image file.
     The uploaded image is processed and added to the face recognition system. Returns a
@@ -341,7 +342,7 @@ async def recognize_face(request: Request, file: UploadFile):
 @router.post(
     "/faces/{name}/delete",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_FACES))],
     summary="Delete face images",
     description="""Deletes specific face images for a given face name. The image IDs must belong
     to the specified face folder. To delete an entire face folder, all image IDs in that
@@ -365,7 +366,7 @@ def deregister_faces(request: Request, name: str, body: DeleteFaceImagesBody):
 @router.put(
     "/faces/{old_name}/rename",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_FACES))],
     summary="Rename a face name",
     description="""Renames a face name in the system. The old name must exist and the new
     name must be valid. Returns a success message or an error if face recognition is not enabled.""",
@@ -732,7 +733,7 @@ async def train_configured_model(request: Request, name: str):
 @router.post(
     "/classification/{name}/dataset/{category}/delete",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Delete classification dataset images",
     description="""Deletes specific dataset images for a given classification model and category.
     The image IDs must belong to the specified category. Returns a success message or an error if the name or category is invalid.""",
@@ -790,7 +791,7 @@ def delete_classification_dataset_images(
 @router.put(
     "/classification/{name}/dataset/{old_category}/rename",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Rename a classification category",
     description="""Renames a classification category for a given classification model.
     The old category must exist and the new name must be valid. Returns a success message or an error if the name is invalid.""",
@@ -887,7 +888,7 @@ def rename_classification_category(
 @router.post(
     "/classification/{name}/dataset/categorize",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Categorize a classification image",
     description="""Categorizes a specific classification image for a given classification model and category.
     The image must exist in the specified category. Returns a success message or an error if the name or category is invalid.""",
@@ -947,7 +948,7 @@ def categorize_classification_image(request: Request, name: str, body: dict = No
 @router.post(
     "/classification/{name}/dataset/{category}/create",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Create an empty classification category folder",
     description="""Creates an empty folder for a classification category.
     This is used to create folders for categories that don't have images yet.
@@ -987,7 +988,7 @@ def create_classification_category(request: Request, name: str, category: str):
 @router.post(
     "/classification/{name}/train/delete",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Delete classification train images",
     description="""Deletes specific train images for a given classification model.
     The image IDs must belong to the specified train folder. Returns a success message or an error if the name is invalid.""",
@@ -1025,7 +1026,7 @@ def delete_classification_train_images(request: Request, name: str, body: dict =
 @router.post(
     "/classification/generate_examples/state",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Generate state classification examples",
 )
 async def generate_state_examples(request: Request, body: GenerateStateExamplesBody):
@@ -1048,7 +1049,7 @@ async def generate_state_examples(request: Request, body: GenerateStateExamplesB
 @router.post(
     "/classification/generate_examples/object",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Generate object classification examples",
 )
 async def generate_object_examples(request: Request, body: GenerateObjectExamplesBody):
@@ -1065,7 +1066,7 @@ async def generate_object_examples(request: Request, body: GenerateObjectExample
 @router.delete(
     "/classification/{name}",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_CLASSIFICATION))],
     summary="Delete a classification model",
     description="""Deletes a specific classification model and all its associated data.
     Works even if the model is not in the config (e.g., partially created during wizard).

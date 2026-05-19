@@ -9,8 +9,16 @@ import {
 
 export default function ProtectedRoute({
   requiredRoles,
+  requiredPermission,
 }: {
-  requiredRoles: string[];
+  requiredRoles?: string[];
+  /**
+   * If set, the user must have this permission to access the route. This
+   * is checked AFTER `requiredRoles` (if both are provided, both must
+   * pass). Custom roles with the right permission can access the route
+   * even if they're not in `requiredRoles`.
+   */
+  requiredPermission?: string;
 }) {
   const { auth } = useContext(AuthContext);
 
@@ -36,6 +44,13 @@ export default function ProtectedRoute({
     );
   }
 
+  // Wait for config to provide required roles
+  if (!requiredRoles && !requiredPermission) {
+    return (
+      <ActivityIndicator className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+    );
+  }
+
   if (auth.isLoading) {
     return (
       <ActivityIndicator className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
@@ -47,7 +62,7 @@ export default function ProtectedRoute({
     return <Outlet />;
   }
 
-  // Authenticated mode (8971): require login
+  // Authenticated mode (external port): require login
   if (!auth.user) {
     return (
       <ActivityIndicator className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
@@ -60,7 +75,15 @@ export default function ProtectedRoute({
     return <Outlet />;
   }
 
-  if (!requiredRoles.includes(auth.user.role)) {
+  // Permission-based gate. If a route declares `requiredPermission`, a
+  // user must have it in their resolved permission set. Admins always
+  // pass because the backend resolves their permissions to the full set.
+  if (requiredPermission && !auth.permissions.includes(requiredPermission)) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  // Role-based gate. Only enforced if `requiredRoles` was provided.
+  if (requiredRoles && !requiredRoles.includes(auth.user.role)) {
     return <Navigate to="/unauthorized" replace />;
   }
 

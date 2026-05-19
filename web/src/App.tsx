@@ -95,10 +95,16 @@ function DefaultAppView() {
               }
             >
               <Route index element={<Live />} />
-              <Route path="/review" element={<Events />} />
               <Route path="/explore" element={<Explore />} />
               <Route path="/export" element={<Exports />} />
               <Route path="/settings" element={<Settings />} />
+            </Route>
+            {/* /review is permission-gated so custom roles with
+                `view_review` can access it - not just admins. */}
+            <Route
+              element={<ProtectedRoute requiredPermission="view_review" />}
+            >
+              <Route path="/review" element={<Events />} />
             </Route>
             <Route element={<ProtectedRoute requiredRoles={["admin"]} />}>
               <Route path="/system" element={<System />} />

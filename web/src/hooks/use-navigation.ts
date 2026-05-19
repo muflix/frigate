@@ -10,6 +10,7 @@ import { MdCategory, MdVideoLibrary } from "react-icons/md";
 import { TbFaceId } from "react-icons/tb";
 import useSWR from "swr";
 import { useIsAdmin } from "./use-is-admin";
+import { useHasPermissions } from "./use-has-permission";
 
 export const ID_LIVE = 1;
 export const ID_REVIEW = 2;
@@ -26,6 +27,7 @@ export default function useNavigation(
     revalidateOnFocus: false,
   });
   const isAdmin = useIsAdmin();
+  const can = useHasPermissions();
 
   return useMemo(
     () =>
@@ -43,6 +45,10 @@ export default function useNavigation(
           icon: MdVideoLibrary,
           title: "menu.review",
           url: "/review",
+          // Custom roles can be granted the `view_review` permission, in
+          // which case the menu entry should show up for them too - not
+          // just admins.
+          enabled: can("view_review"),
         },
         {
           id: ID_EXPLORE,
@@ -83,6 +89,6 @@ export default function useNavigation(
           enabled: isDesktop && isAdmin,
         },
       ] as NavData[],
-    [config?.face_recognition?.enabled, variant, isAdmin],
+    [config?.face_recognition?.enabled, variant, isAdmin, can],
   );
 }

@@ -47,6 +47,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useDateLocale } from "@/hooks/use-date-locale";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import { CameraNameLabel } from "../camera/FriendlyNameLabel";
 import { LiveStreamMetadata } from "@/types/live";
 
@@ -98,6 +99,10 @@ export default function LiveContextMenu({
   // roles
 
   const isAdmin = useIsAdmin();
+  // The audio volume slider in the context menu changes the same audio
+  // state as the toggle on the camera page, so we gate it on the same
+  // permission to keep behaviour consistent.
+  const canUseAudio = useHasPermission("enable_audio");
 
   // camera enabled
 
@@ -284,31 +289,34 @@ export default function LiveContextMenu({
               </div>
             )}
           </div>
-          {preferredLiveMode != "jsmpeg" && isRestreamed && supportsAudio && (
-            <>
-              <ContextMenuSeparator className="mb-1" />
-              <div className="p-2 text-sm">
-                <div className="flex w-full flex-col gap-1">
-                  <p>{t("audio")}</p>
-                  <div className="flex flex-row items-center gap-1">
-                    <VolumeIcon
-                      className="size-5"
-                      onClick={handleVolumeIconClick}
-                    />
-                    <VolumeSlider
-                      disabled={!audioState || !isEnabled}
-                      className="my-3 ml-0.5 rounded-lg bg-background/60"
-                      value={[volumeState ?? 0]}
-                      min={0}
-                      max={1}
-                      step={0.02}
-                      onValueChange={handleVolumeChange}
-                    />
+          {preferredLiveMode != "jsmpeg" &&
+            isRestreamed &&
+            supportsAudio &&
+            canUseAudio && (
+              <>
+                <ContextMenuSeparator className="mb-1" />
+                <div className="p-2 text-sm">
+                  <div className="flex w-full flex-col gap-1">
+                    <p>{t("audio")}</p>
+                    <div className="flex flex-row items-center gap-1">
+                      <VolumeIcon
+                        className="size-5"
+                        onClick={handleVolumeIconClick}
+                      />
+                      <VolumeSlider
+                        disabled={!audioState || !isEnabled}
+                        className="my-3 ml-0.5 rounded-lg bg-background/60"
+                        value={[volumeState ?? 0]}
+                        min={0}
+                        max={1}
+                        step={0.02}
+                        onValueChange={handleVolumeChange}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            </>
-          )}
+              </>
+            )}
           <ContextMenuSeparator />
           {isAdmin && (
             <>

@@ -18,8 +18,10 @@ from frigate.api.auth import (
     get_allowed_cameras_for_filter,
     get_current_user,
     require_camera_access,
+    require_permission,
     require_role,
 )
+from frigate.api.permissions import Permission
 from frigate.api.defs.query.review_query_parameters import (
     ReviewActivityMotionQueryParams,
     ReviewQueryParams,
@@ -479,7 +481,7 @@ async def review_summary(
 @router.post(
     "/reviews/viewed",
     response_model=GenericResponse,
-    dependencies=[Depends(allow_any_authenticated())],
+    dependencies=[Depends(require_permission(Permission.VIEW_REVIEW))],
 )
 async def set_multiple_reviewed(
     request: Request,
@@ -527,7 +529,7 @@ async def set_multiple_reviewed(
 @router.post(
     "/reviews/delete",
     response_model=GenericResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_permission(Permission.MANAGE_REVIEW))],
 )
 def delete_reviews(body: ReviewModifyMultipleBody):
     list_of_ids = body.ids

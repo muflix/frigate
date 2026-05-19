@@ -16,6 +16,7 @@ import { HiDotsHorizontal } from "react-icons/hi";
 import { SearchResult } from "@/types/search";
 import { FrigateConfig } from "@/types/frigateConfig";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useHasPermission } from "@/hooks/use-has-permission";
 
 type Props = {
   search: SearchResult | Event;
@@ -37,6 +38,10 @@ export default function DetailActionsMenu({
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const isAdmin = useIsAdmin();
+  // The "View in History" menu entry is gated on `view_review` so custom
+  // roles with that permission can navigate to the Review page from an
+  // event detail.
+  const canViewReview = useHasPermission("view_review");
 
   const clipTimeRange = useMemo(() => {
     const startTime = (search.start_time ?? 0) - REVIEW_PADDING;
@@ -55,7 +60,7 @@ export default function DetailActionsMenu({
     setSimilarity !== undefined &&
     search.data?.type === "object";
 
-  const hasReviewItem = !!(reviewItem && reviewItem.id);
+  const hasReviewItem = !!(canViewReview && reviewItem && reviewItem.id);
 
   const hasAdminTriggerOption =
     isAdmin &&
@@ -140,7 +145,7 @@ export default function DetailActionsMenu({
               </DropdownMenuItem>
             )}
 
-          {reviewItem && reviewItem.id && (
+          {canViewReview && reviewItem && reviewItem.id && (
             <DropdownMenuItem
               onClick={() => {
                 setIsOpen(false);
