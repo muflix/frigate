@@ -1157,11 +1157,25 @@ async def update_role_permissions(
     # /config/save path validates the *entire* YAML (slow + brittle) and we
     # only want to touch this one key. The in-memory config is reloaded by
     # the config watcher after the file changes.
+    #
+    # Write the *entire* role node as a dict ({cameras, permissions}) instead
+    # of just the .permissions sub-key. Roles created by the frontend's
+    # onCreateRole flow land in YAML as a bare camera list (legacy shape),
+    # and update_yaml can't address a string key inside a list - it would
+    # raise TypeError on `idx < len(self)` in ruamel. Writing the full dict
+    # lets update_yaml fall through to plain assignment, replacing whichever
+    # shape was there.
     config_file = find_config_file()
+    existing_cameras = list(auth_config.roles[role].cameras)
     try:
         update_yaml_file_bulk(
             config_file,
-            {f"auth.roles.{role}.permissions": sanitized},
+            {
+                f"auth.roles.{role}": {
+                    "cameras": existing_cameras,
+                    "permissions": sanitized,
+                }
+            },
         )
     except Exception as e:
         logger.error(f"Failed to persist role permissions for '{role}': {e}")
