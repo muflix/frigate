@@ -902,6 +902,10 @@
       "manage_roles": {
         "title": "Manage roles",
         "desc": "Create, delete and edit custom roles and their permissions."
+      },
+      "change_password": {
+        "title": "Change own password",
+        "desc": "Allow the user to change their own password from the user menu."
       }
     },
     "dialog": {

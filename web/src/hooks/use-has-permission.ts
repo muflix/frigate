@@ -21,6 +21,7 @@ export type FrigatePermission =
   | "edit_config"
   | "manage_users"
   | "manage_roles"
+  | "change_password"
   | "manage_faces"
   | "manage_classification"
   | "manage_triggers"

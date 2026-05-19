@@ -30,6 +30,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import SetPasswordDialog from "../overlay/SetPasswordDialog";
 import { useTranslation } from "react-i18next";
+import { useHasPermission } from "@/hooks/use-has-permission";
 
 type AccountSettingsProps = {
   className?: string;
@@ -44,6 +45,7 @@ export default function AccountSettings({ className }: AccountSettingsProps) {
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isPasswordLoading, setIsPasswordLoading] = useState(false);
+  const canChangePassword = useHasPermission("change_password");
 
   const Container = isDesktop ? DropdownMenu : Drawer;
   const Trigger = isDesktop ? DropdownMenuTrigger : DrawerTrigger;
@@ -128,7 +130,8 @@ export default function AccountSettings({ className }: AccountSettingsProps) {
 
           {config?.auth?.enabled !== false &&
             profile?.username &&
-            profile.username !== "anonymous" && (
+            profile.username !== "anonymous" &&
+            canChangePassword && (
               <MenuItem
                 className={cn(
                   "flex w-full items-center gap-2",

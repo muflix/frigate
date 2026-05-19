@@ -56,6 +56,7 @@ export default function useNavigation(
           icon: IoSearch,
           title: "menu.explore",
           url: "/explore",
+          enabled: can("view_explore"),
         },
         {
           id: ID_EXPORT,
@@ -63,6 +64,7 @@ export default function useNavigation(
           icon: FaCompactDisc,
           title: "menu.export",
           url: "/export",
+          enabled: can("export_recordings"),
         },
         {
           id: ID_PLAYGROUND,

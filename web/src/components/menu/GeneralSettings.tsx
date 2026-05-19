@@ -65,6 +65,7 @@ import RestartDialog from "../overlay/dialog/RestartDialog";
 
 import { useLanguage } from "@/context/language-provider";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useHasPermission } from "@/hooks/use-has-permission";
 import SetPasswordDialog from "../overlay/SetPasswordDialog";
 import { toast } from "sonner";
 import axios from "axios";
@@ -81,6 +82,7 @@ type GeneralSettingsProps = {
 
 export default function GeneralSettings({ className }: GeneralSettingsProps) {
   const { t } = useTranslation(["common", "views/settings"]);
+  const canChangePassword = useHasPermission("change_password");
   const { getLocaleDocUrl } = useDocDomain();
   const { data: profile } = useSWR("profile");
   const { data: config } = useSWR<FrigateConfig>("config");
@@ -227,7 +229,8 @@ export default function GeneralSettings({ className }: GeneralSettingsProps) {
                 />
                 {config?.auth?.enabled !== false &&
                   profile?.username &&
-                  profile.username !== "anonymous" && (
+                  profile.username !== "anonymous" &&
+                  canChangePassword && (
                     <MenuItem
                       className={
                         isDesktop

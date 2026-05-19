@@ -74,6 +74,11 @@ class Permission(str, Enum):
     MANAGE_ROLES = "manage_roles"
     """Create / edit / delete roles and assign permissions."""
 
+    CHANGE_PASSWORD = "change_password"
+    """Change one's own password from the user menu. Independent of
+    manage_users so that ordinary viewers can rotate their own password
+    without being granted full user management."""
+
     # --- AI features -----------------------------------------------------
     MANAGE_FACES = "manage_faces"
     """Manage the face recognition library (add / train / delete faces)."""
@@ -106,6 +111,7 @@ DEFAULT_VIEWER_PERMISSIONS: List[str] = sorted(
         Permission.EXPORT_RECORDINGS.value,
         Permission.ENABLE_AUDIO.value,
         Permission.ENABLE_2WAY_TALK.value,
+        Permission.CHANGE_PASSWORD.value,
     ]
 )
 

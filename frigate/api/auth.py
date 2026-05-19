@@ -990,6 +990,28 @@ async def update_password(
             status_code=403, detail="Viewers can only update their own password"
         )
 
+    # Permission gates:
+    # - Changing OWN password requires the change_password permission.
+    # - Changing SOMEONE ELSE'S password requires manage_users.
+    # Admin always passes since the role check returns 'admin' early in
+    # require_permission, and DEFAULT_ADMIN_PERMISSIONS includes all.
+    auth_config = request.app.frigate_config.auth
+    granted = set(auth_config.permissions_for_role(current_role))
+    if current_role == "admin":
+        granted = set(ALL_PERMISSIONS)
+    if current_username == username:
+        if Permission.CHANGE_PASSWORD.value not in granted:
+            raise HTTPException(
+                status_code=403,
+                detail="Your role does not allow changing your password",
+            )
+    else:
+        if Permission.MANAGE_USERS.value not in granted:
+            raise HTTPException(
+                status_code=403,
+                detail="Changing another user's password requires manage_users",
+            )
+
     HASH_ITERATIONS = request.app.frigate_config.auth.hash_iterations
 
     try:

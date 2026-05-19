@@ -87,7 +87,11 @@ const PERMISSION_GROUPS: { id: string; permissions: PermissionDef[] }[] = [
   },
   {
     id: "admin",
-    permissions: [{ id: "manage_users" }, { id: "manage_roles" }],
+    permissions: [
+      { id: "manage_users" },
+      { id: "manage_roles" },
+      { id: "change_password" },
+    ],
   },
 ];
 
