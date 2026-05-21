@@ -110,6 +110,31 @@ export default function EditRoleCamerasDialog({
                 {t("roles.dialog.form.cameras.desc")}
               </FormDescription>
               <div className="scrollbar-container max-h-[40dvh] space-y-2 overflow-y-auto">
+                {cameras.length > 0 && (
+                  <FormField
+                    control={form.control}
+                    name="cameras"
+                    render={({ field }) => {
+                      const selected = (field.value as string[]) ?? [];
+                      const allSelected = selected.length === cameras.length;
+                      return (
+                        <FormItem className="flex flex-row items-center justify-between space-x-3 space-y-0 border-b border-secondary pb-2">
+                          <FormLabel className="mx-2 font-medium text-primary">
+                            {t("roles.dialog.form.cameras.selectAll")}
+                          </FormLabel>
+                          <FormControl>
+                            <Switch
+                              checked={allSelected}
+                              onCheckedChange={(checked) =>
+                                field.onChange(checked ? [...cameras] : [])
+                              }
+                            />
+                          </FormControl>
+                        </FormItem>
+                      );
+                    }}
+                  />
+                )}
                 {cameras.map((camera) => (
                   <FormField
                     key={camera}

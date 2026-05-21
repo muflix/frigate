@@ -935,7 +935,8 @@
         "cameras": {
           "title": "Cameras",
           "desc": "Select cameras this role has access to. At least one camera is required.",
-          "required": "At least one camera must be selected."
+          "required": "At least one camera must be selected.",
+          "selectAll": "All cameras"
         }
       }
     }
